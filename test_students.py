@@ -22,19 +22,31 @@ def ui(browser, app_url):
             for key, value in [('name', name), ('email', email)]:
                 self.field(key).clear(); self.field(key).send_keys(value)
             Select(self.field('program')).select_by_visible_text(program)
+        def save(self):
+            form=self.field('student-form')
+            self.field('save').click()
+            WebDriverWait(browser,10).until(EC.staleness_of(form))
+            WebDriverWait(browser,10).until(EC.presence_of_element_located((By.ID,'student-form')))
         def add(self, name='Test Student', program='BS AI', email=None):
             email = email or ('test-' + uuid.uuid4().hex[:14] + '@example.com')
             self.emails.append(email)
-            self.open(); self.fill(name, email, program); self.field('save').click()
+            self.open(); self.fill(name, email, program); self.save()
             assert self.row(email), 'Added student not shown'
             return email
-        def edit(self, email): self.row(email)[0].find_element(By.CLASS_NAME, 'edit').click()
+        def edit(self, email):
+            form=self.field('student-form')
+            self.row(email)[0].find_element(By.CLASS_NAME,'edit').click()
+            WebDriverWait(browser,10).until(EC.staleness_of(form))
         def delete(self, email, confirm=True):
-            self.row(email)[0].find_element(By.CLASS_NAME, 'delete').click()
+            row=self.row(email)[0]
+            row.find_element(By.CLASS_NAME, 'delete').click()
             alert = WebDriverWait(browser, 5).until(EC.alert_is_present())
             alert.accept() if confirm else alert.dismiss()
+            if confirm: WebDriverWait(browser,10).until(EC.staleness_of(row))
         def search(self, text):
+            form=self.field('search-form')
             self.field('search').clear(); self.field('search').send_keys(text); self.field('find').click()
+            WebDriverWait(browser,10).until(EC.staleness_of(form))
         def screenshot(self, name):
             folder=Path('/reports/screenshots'); folder.mkdir(parents=True,exist_ok=True)
             browser.save_screenshot(str(folder / name))
@@ -107,13 +119,13 @@ def test_12_edit_prefills_existing_values(ui):
 
 def test_13_edit_name(ui):
     email=ui.add(); ui.edit(email)
-    ui.field('name').clear();ui.field('name').send_keys('Updated Student');ui.field('save').click()
+    ui.field('name').clear();ui.field('name').send_keys('Updated Student');ui.save()
     assert ui.row(email)[0].find_element(By.CLASS_NAME,'student-name').text=='Updated Student'
     assert ui.field('message').text == 'Student updated.'
 
 def test_14_edit_program(ui):
     email=ui.add();ui.edit(email)
-    Select(ui.field('program')).select_by_visible_text('BS CS');ui.field('save').click()
+    Select(ui.field('program')).select_by_visible_text('BS CS');ui.save()
     assert ui.row(email)[0].find_element(By.CLASS_NAME,'student-program').text=='BS CS'
 
 def test_15_cancel_edit_leaves_record_unchanged(ui):
@@ -131,7 +143,7 @@ def test_17_cancel_delete_preserves_record(ui):
     assert ui.row(email)
 
 def test_18_duplicate_email_rejected(ui):
-    email=ui.add();ui.fill('Duplicate Student',email);ui.field('save').click()
+    email=ui.add();ui.fill('Duplicate Student',email);ui.save()
     assert ui.field('error').text=='This email already exists.'
     assert len(ui.row(email))==1
 
@@ -148,11 +160,11 @@ def test_20_apostrophe_name_persists(ui):
 def test_21_server_rejects_whitespace_name(browser,ui):
     ui.fill('   ','blank-'+uuid.uuid4().hex[:10]+'@example.com')
     browser.execute_script('document.getElementById("student-form").noValidate=true')
-    ui.field('save').click()
+    ui.save()
     assert ui.field('error').text=='Name must contain 2 to 80 characters.'
 
 def test_22_server_rejects_invalid_email(browser,ui):
     ui.fill('Invalid Email','invalid-email')
     browser.execute_script('document.getElementById("student-form").noValidate=true')
-    ui.field('save').click()
+    ui.save()
     assert ui.field('error').text=='Enter a valid email address.'
