@@ -9,4 +9,4 @@ RUN pip install --no-cache-dir -r requirements.txt \
     && python -c "from selenium import webdriver; o=webdriver.ChromeOptions(); o.add_argument('--headless=new'); o.add_argument('--no-sandbox'); o.add_argument('--disable-dev-shm-usage'); d=webdriver.Chrome(options=o); print(d.capabilities['browserVersion']); d.quit()" \
     && chmod -R a+rX /root/.cache/selenium
 COPY . .
-CMD ["pytest", "-v", "--junitxml=/reports/junit.xml", "--html=/reports/test-results.html", "--self-contained-html"]
+CMD ["sh", "-c", "pytest -v --junitxml=/reports/junit.xml --html=/reports/test-results.html --self-contained-html; status=$?; chmod -R a+rwX /reports; exit $status"]
